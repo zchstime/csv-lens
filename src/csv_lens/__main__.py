@@ -1,8 +1,29 @@
 import argparse, csv, re, statistics
 from collections import Counter
+from datetime import date, datetime
 from pathlib import Path
 
 EMAIL=re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$"); PHONE=re.compile(r"^\+?[\d ()-]{8,}$")
+ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+ISO_DATETIME = re.compile(
+    ISO_DATE.pattern + r"[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?"
+    r"(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?"
+)
+
+
+def iso_type(value):
+    try:
+        if ISO_DATE.fullmatch(value):
+            date.fromisoformat(value)
+            return "date"
+        if ISO_DATETIME.fullmatch(value):
+            datetime.fromisoformat(value)
+            return "datetime"
+    except ValueError:
+        pass
+    return None
+
+
 def infer(values):
     clean=[v for v in values if v.strip()]
     if not clean: return "empty"
@@ -10,7 +31,14 @@ def infer(values):
     except ValueError: pass
     try: [float(v) for v in clean]; return "number"
     except ValueError: pass
-    return "email" if sum(bool(EMAIL.match(v)) for v in clean)/len(clean)>.5 else "phone" if sum(bool(PHONE.match(v)) for v in clean)/len(clean)>.5 else "text"
+    kinds = {iso_type(v.strip()) for v in clean}
+    if len(kinds) == 1 and None not in kinds:
+        return kinds.pop()
+    # ISO-shaped dates also match PHONE, even when the calendar date is invalid.
+    if sum(bool(EMAIL.match(v)) for v in clean) > len(clean) / 2:
+        return "email"
+    phones = sum(1 for v in clean if PHONE.match(v) and not ISO_DATE.fullmatch(v.strip()))
+    return "phone" if phones > len(clean) / 2 else "text"
 def profile(path):
     rows=list(csv.DictReader(Path(path).read_text().splitlines())); fields=list(rows[0]) if rows else []
     columns=[]

@@ -44,6 +44,10 @@ local input → deterministic analysis → evidence-rich report → portable out
 
 The default path performs no network requests. Rules live in ordinary Python and reports point back to the evidence that triggered them, making the tool easy to understand, fork, and improve.
 
+Date inference uses all nonblank cells in a column. For example, `2024-02-29`
+is a `date`, while `2024-02-29T12:30:45Z` is a `datetime`. A column mixing
+both stays `text`. Compact numeric values such as `20240229` remain integers.
+
 ## Who it is for
 
 - People who want a useful result in under a minute
